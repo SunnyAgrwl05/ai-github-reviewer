@@ -56,50 +56,54 @@ export const githubLoginRedirect = asyncHandler(async (_req: Request, res: Respo
 });
 
 export const githubCallback = asyncHandler(async (req: Request, res: Response) => {
-  const { code, state } = req.query as { code?: string; state?: string };
-  const savedState = req.cookies?.oauth_state as string | undefined;
+  console.log('========== CALLBACK START ==========');
+  console.log('Query:', req.query);
+  console.log('Cookies:', req.cookies);
 
-  if (!code || !state || !savedState || state !== savedState) {
-    throw new AppError('Invalid OAuth state. Please try logging in again.', 400);
+  try {
+    const { code, state } = req.query as {
+      code?: string;
+      state?: string;
+    };
+
+    console.log('STEP 1');
+
+    const savedState = req.cookies?.oauth_state as string | undefined;
+
+    console.log('STEP 2');
+    console.log('Saved State:', savedState);
+    console.log('Received State:', state);
+
+    if (!code || !state || !savedState || state !== savedState) {
+      console.log('❌ STATE CHECK FAILED');
+      throw new AppError('Invalid OAuth state', 400);
+    }
+
+    console.log('STEP 3 - State Verified');
+
+    res.clearCookie('oauth_state', COOKIE_OPTIONS);
+
+    const githubAccessToken = await exchangeCodeForToken(code);
+
+    console.log('STEP 4 - Access Token Received');
+
+    const profile = await fetchGitHubProfile(githubAccessToken);
+
+    console.log('STEP 5 - Profile Fetched');
+    console.log(profile);
+
+    // 🔥 Temporary: stop here
+    return res.status(200).json({
+      success: true,
+      message: 'GitHub OAuth Debug Success',
+      profile,
+    });
+
+  } catch (error) {
+    console.error('========== CALLBACK ERROR ==========');
+    console.error(error);
+    throw error;
   }
-
-  res.clearCookie('oauth_state', COOKIE_OPTIONS);
-
-  const githubAccessToken = await exchangeCodeForToken(code);
-  const profile = await fetchGitHubProfile(githubAccessToken);
-
-  const user = await User.findOneAndUpdate(
-    { githubId: profile.id },
-    {
-      githubId: profile.id,
-      username: profile.login,
-      displayName: profile.name || profile.login,
-      email: profile.email,
-      avatarUrl: profile.avatar_url,
-      githubAccessToken,
-      lastLoginAt: new Date(),
-    },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
-  );
-
-  const accessToken = signAccessToken({
-    sub: user._id.toString(),
-    username: user.username,
-    role: user.role,
-  });
-  const tokenVersion = crypto.randomUUID();
-  const refreshToken = signRefreshToken({ sub: user._id.toString(), tokenVersion });
-
-  user.refreshTokenHash = hashToken(refreshToken);
-  await user.save();
-
-  res.cookie('accessToken', accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 });
-  res.cookie('refreshToken', refreshToken, {
-    ...COOKIE_OPTIONS,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  res.redirect(`${env.clientUrl}/dashboard`);
 });
 
 export const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
@@ -156,3 +160,6 @@ export const getCurrentUser = asyncHandler(async (req: Request, res: Response) =
     },
   });
 });
+
+
+
