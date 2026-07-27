@@ -20,8 +20,26 @@ const COOKIE_OPTIONS = {
 };
 
 export const githubLoginRedirect = asyncHandler(async (_req: Request, res: Response) => {
+  console.log('========== GitHub OAuth Debug ==========');
+  console.log('NODE_ENV:', env.nodeEnv);
+  console.log('CLIENT_URL:', env.clientUrl);
+  console.log('CLIENT_ID:', env.github.clientId);
+  console.log('CALLBACK_URL:', env.github.callbackUrl);
+
+  if (!env.github.clientId) {
+    throw new Error('GITHUB_CLIENT_ID is missing');
+  }
+
+  if (!env.github.callbackUrl) {
+    throw new Error('GITHUB_CALLBACK_URL is missing');
+  }
+
   const state = crypto.randomBytes(16).toString('hex');
-  res.cookie('oauth_state', state, { ...COOKIE_OPTIONS, maxAge: 10 * 60 * 1000 });
+
+  res.cookie('oauth_state', state, {
+    ...COOKIE_OPTIONS,
+    maxAge: 10 * 60 * 1000,
+  });
 
   const params = new URLSearchParams({
     client_id: env.github.clientId,
@@ -30,7 +48,11 @@ export const githubLoginRedirect = asyncHandler(async (_req: Request, res: Respo
     state,
   });
 
-  res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
+  const authUrl = `https://github.com/login/oauth/authorize?${params.toString()}`;
+
+  console.log('Redirecting to:', authUrl);
+
+  return res.redirect(authUrl);
 });
 
 export const githubCallback = asyncHandler(async (req: Request, res: Response) => {
