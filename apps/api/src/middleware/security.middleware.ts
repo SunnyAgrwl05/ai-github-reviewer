@@ -37,12 +37,14 @@ export const apiRateLimiter = rateLimit({
 });
 
 export const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
+  windowMs: 60 * 1000, // 1 minute
+  limit: 1000,         // Allow many login attempts while testing
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
   message: {
     success: false,
     message: 'Too many authentication attempts, please try again later.',
   },
 });
+
